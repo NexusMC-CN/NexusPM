@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>NexusPM 待办事项</title>
+	<style>
+		:root { color-scheme: light; }
+		* { box-sizing: border-box; }
+		body { margin: 0; background: #f5f7fb; color: #18283b; font: 16px/1.75 system-ui, -apple-system, "Microsoft YaHei", sans-serif; }
+		main { max-width: 960px; margin: auto; padding: 48px 24px 64px; }
+		h1 { margin: 0 0 12px; font-size: 36px; line-height: 1.3; }
+		h2 { margin: 0 0 14px; font-size: 23px; }
+		h3 { margin: 22px 0 8px; font-size: 18px; }
+		p { margin: 8px 0 16px; }
+		a { color: #165ab6; text-underline-offset: 3px; }
+		code { background: #edf2f8; border-radius: 4px; padding: 2px 5px; overflow-wrap: anywhere; font-size: .9em; }
+		section { margin-top: 24px; padding: 28px; border: 1px solid #dce4ed; border-radius: 14px; background: white; }
+		.note { color: #58677b; }
+		.status { display: inline-block; margin-bottom: 12px; padding: 2px 10px; border-radius: 20px; background: #fff0d7; color: #805000; font-size: 14px; }
+		ul, ol { padding-left: 24px; }
+		li { margin: 9px 0; }
+		@media (max-width: 600px) { main { padding: 28px 14px; } section { padding: 20px; } h1 { font-size: 28px; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<p class="note">NexusPM · 开发计划</p>
+			<h1>待办事项</h1>
+			<p>当前待办包括构建成品发布、用户登录鉴权，以及初始化时自动识别现有 Minecraft 服务端并填写配置。</p>
+			<p class="note">以下为待实现功能与建议验收标准，不代表现有命令已经支持。模块现状见 <a href="modules.html">模块职责说明</a>。</p>
+		</header>
+
+		<section id="publish">
+			<span class="status">待实现</span>
+			<h2>上传并发布构建成品</h2>
+			<p><strong>目标：</strong>提供类似 <code>npm publish</code> 的发布流程，将 NexusPM 构建成品上传并登记为可查询、可安装的发行版。</p>
+			<h3>当前状态</h3>
+			<ul>
+				<li><code>build</code> 和 <code>pack</code> 已能生成 ZIP 产物。</li>
+				<li><a href="../crates/nexuspm-cli/src/cli/command/publish.rs"><code>publish</code></a> 仅定义了产物路径、源、标签和令牌等预留参数。</li>
+				<li>执行 publish 会直接返回未实现错误，不读取产物，也不发起上传请求。</li>
+			</ul>
+			<h3>待办</h3>
+			<ul>
+				<li>确定 Registry 发布协议：包与版本登记、上传授权、文件上传、最终发布确认，以及失败时的清理规则。</li>
+				<li>在网络层实现对应的发布接口；由 CLI 编排读取产物、校验、上传与发布流程。</li>
+				<li>读取并校验 ZIP 产物，提取包 ID、版本等信息，计算上传文件的大小与摘要。</li>
+				<li>接入用户鉴权，检查目标源以及发布身份；由服务端校验包的发布权限。</li>
+				<li>处理重复版本、权限不足、上传中断和发布失败，给出明确的错误与重试说明。</li>
+				<li>明确预留的 tag 参数语义，并输出发布成功后的包 ID、版本和目标仓库。</li>
+			</ul>
+			<h3>验收标准</h3>
+			<ol>
+				<li>已登录且有权限的用户，可以通过 publish 上传本地构建成品并发布发行版。</li>
+				<li>发布成功后，该发行版可以通过查询接口发现，并通过 install 安装。</li>
+				<li>未登录、无权限、非法产物和重复版本得到明确错误，不产生错误的已发布记录。</li>
+			</ol>
+		</section>
+
+		<section id="authentication">
+			<span class="status">待实现</span>
+			<h2>登录与鉴权</h2>
+			<p><strong>目标：</strong>建立完整的 CLI 登录、凭据管理和服务端权限校验流程，支持后续发布等需要身份的操作。</p>
+			<h3>当前状态</h3>
+			<ul>
+				<li>尚未提供 login、logout 等登录管理命令，也未实现完整的身份与权限流程。</li>
+				<li><a href="../crates/nexuspm-cli/src/sources.rs"><code>sources.rs</code></a> 已支持从 <code>NEXUSPM_TOKEN</code> 读取令牌；网络层能够在 GraphQL 请求中附加 Bearer 认证头。</li>
+				<li>现有令牌传递能力不等于已经完成登录、身份验证、凭据持久化或发布授权。</li>
+			</ul>
+			<h3>待办</h3>
+			<ul>
+				<li>确定 Registry 的身份认证协议、登录方式、令牌有效期与撤销机制。</li>
+				<li>设计并实现登录、退出登录和查看当前身份的命令；具体命令与参数需随协议确定。</li>
+				<li>设计按 Registry 隔离的凭据存储和读取方式，避免不同源之间误用凭据。</li>
+				<li>明确环境变量令牌与本地登录凭据的优先级，支持 CI 等非交互环境。</li>
+				<li>处理令牌失效、过期和权限不足，并在协议支持时实现刷新或撤销。</li>
+				<li>接入发布等受保护操作，由服务端校验身份、包归属和操作权限。</li>
+				<li>避免在日志、错误信息、项目清单和锁文件中输出或保存敏感凭据。</li>
+			</ul>
+			<h3>验收标准</h3>
+			<ol>
+				<li>用户可以完成登录、查询身份和退出登录，凭据与目标 Registry 正确关联。</li>
+				<li>无效或过期凭据能够被识别，权限不足时显示明确提示。</li>
+				<li>CI 可通过环境变量提供凭据，敏感信息不会出现在输出或项目数据文件中。</li>
+			</ol>
+		</section>
+
+		<section id="init-detection">
+			<span class="status">待实现</span>
+			<h2>初始化时自动识别 Minecraft 服务端</h2>
+			<p><strong>目标：</strong>执行 init 时识别目标文件夹内现有项目使用的 Minecraft 服务端类型、Minecraft 版本及相关 Loader 版本，并自动对应填写 NexusPM.toml，减少手动输入。</p>
+			<h3>当前状态</h3>
+			<ul>
+				<li><a href="../crates/nexuspm-cli/src/cli/command/init.rs"><code>init</code></a> 目前通过命令行参数或交互输入收集 Minecraft 和 Loader 信息，不扫描目录识别现有服务端。</li>
+				<li>现有配置定义 Minecraft 版本、Loader 类型和版本；其他服务端实现的表示方式及与 Registry 的对应关系仍需设计。</li>
+			</ul>
+			<h3>待办</h3>
+			<ul>
+				<li>扫描 init 的目标目录，包括通过 path 参数指定的目录，结合服务端 JAR 元数据、启动脚本、库目录及配置文件识别服务端；不执行已有 JAR 或启动脚本。</li>
+				<li>设计 Vanilla、Fabric、Forge、NeoForge、Quilt，以及 Paper、Spigot 等服务端实现的识别与配置映射规则，明确首批支持范围。</li>
+				<li>提取 Minecraft 版本、服务端实现及版本、Loader 类型及版本，将识别结果自动填入对应配置；需要新增配置字段时同步调整配置模型与 Registry 协议。</li>
+				<li>明确参数优先级：用户显式传入的值优先，自动识别补全缺失信息；展示识别依据和最终配置供确认。</li>
+				<li>存在多个候选服务端、信息冲突或无法确定版本时提示用户选择或补充，不静默填写猜测值。</li>
+				<li>未识别到现有服务端时保留手动初始化流程；非交互环境缺少必需信息时返回明确错误。</li>
+				<li>保留已有配置的防覆盖规则，识别过程不修改现有服务端文件。</li>
+			</ul>
+			<h3>验收标准</h3>
+			<ol>
+				<li>对支持识别的已有服务端目录执行 init，可以自动填写正确的服务端信息、Minecraft 版本及适用的 Loader 配置。</li>
+				<li>显式参数可以覆盖识别值；多候选、冲突和缺失信息得到明确提示或交互处理。</li>
+				<li>空目录仍能手动初始化；已有 NexusPM.toml 时继续拒绝覆盖，原服务端文件保持不变。</li>
+			</ol>
+		</section>
+
+		<section id="sequence">
+			<h2>建议实施顺序</h2>
+			<ol>
+				<li>先确定 Registry 的认证与发布协议，以及服务端权限边界。</li>
+				<li>实现登录鉴权与凭据管理，保留环境变量用于自动化场景。</li>
+				<li>实现成品上传和发行版发布，接入已确定的鉴权流程。</li>
+				<li>联通构建、登录、发布、查询和安装，并补充使用文档。</li>
+				<li>初始化自动识别可独立推进：先确定服务端与配置的映射，再实现目录识别、参数合并和交互确认。</li>
+			</ol>
+		</section>
+	</main>
+</body>
+</html>

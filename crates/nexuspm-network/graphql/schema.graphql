@@ -1,0 +1,23 @@
+schema { query: Query }
+scalar JSON
+scalar UInt64
+type Query {
+ search(input: SearchInput!): PackagePage!
+ package(id: ID!): Package
+ releases(packageId: ID!, filter: ReleaseFilter!): ReleasePage!
+ release(id: ID!): Release
+ latestRelease(packageId: ID!, filter: ReleaseFilter!): Release
+ resolveArtifact(digest: String!): DownloadTicket!
+ resolveLoader(input: ResolveLoaderInput!): ResolvedLoader
+}
+input SearchInput { query: String! contentType: String minecraftVersion: String loader: String loaderVersion: String first: Int after: String }
+input ReleaseFilter { minecraftVersion: String loader: String loaderVersion: String environment: String first: Int after: String }
+input ResolveLoaderInput { minecraftVersion: String! loader: String! version: String! }
+type ResolvedLoader { minecraftVersion: String! loader: String! version: String! stable: Boolean! }
+type Package { id: ID! name: String! source: String! sourceProjectId: String! contentType: String! }
+type PackagePage { nodes: [Package!]! pageInfo: PageInfo! }
+type ReleasePage { nodes: [Release!]! pageInfo: PageInfo! }
+type PageInfo { endCursor: String hasNextPage: Boolean! }
+type Release { id: ID! packageId: ID! version: String! dependencies: JSON! artifacts: [Artifact!]! }
+type Artifact { digest: String! size: UInt64! filename: String! mediaType: String! metadata: JSON }
+type DownloadTicket { url: String! headers: JSON! expiresAt: String artifact: Artifact! }

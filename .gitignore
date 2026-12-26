@@ -1,0 +1,7 @@
+/target
+/config
+/mods
+/.nexuspm
+/tools
+/NexusPM.*
+/*.zip

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>NexusPM 模块职责说明</title>
+	<style>
+		:root { color-scheme: light; --ink: #18283b; --muted: #58677b; --line: #dce4ed; --accent: #165ab6; }
+		* { box-sizing: border-box; }
+		body { margin: 0; background: #f5f7fb; color: var(--ink); font: 16px/1.75 system-ui, -apple-system, "Microsoft YaHei", sans-serif; }
+		main { max-width: 1120px; margin: auto; padding: 48px 24px 72px; }
+		header { margin-bottom: 28px; }
+		h1 { margin: 0 0 12px; font-size: clamp(28px, 5vw, 42px); line-height: 1.25; }
+		h2 { margin: 0 0 16px; font-size: 24px; }
+		h3 { margin: 24px 0 8px; font-size: 19px; }
+		p { margin: 8px 0 16px; }
+		a { color: var(--accent); text-underline-offset: 3px; }
+		code { background: #edf2f8; padding: 2px 5px; border-radius: 4px; overflow-wrap: anywhere; font-size: .9em; }
+		section, nav { margin-top: 22px; padding: 28px; background: white; border: 1px solid var(--line); border-radius: 14px; }
+		nav { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+		.lead, .note { color: var(--muted); }
+		.table-wrap { overflow-x: auto; }
+		table { width: 100%; border-collapse: collapse; text-align: left; }
+		th, td { padding: 13px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+		th { background: #f2f6fb; white-space: nowrap; }
+		tbody tr:last-child td { border-bottom: 0; }
+		.flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0; padding: 0; list-style: none; }
+		.flow li { border: 1px solid #bdd2ee; border-radius: 9px; padding: 16px; background: #f1f6ff; }
+		.flow strong, .flow span { display: block; }
+		.flow span { color: var(--muted); font-size: 14px; margin-top: 7px; }
+		ul, ol { padding-left: 24px; }
+		li { margin: 7px 0; }
+		footer { color: var(--muted); margin-top: 24px; font-size: 14px; }
+		@media (max-width: 720px) { main { padding: 28px 14px; } section, nav { padding: 20px; } .flow { grid-template-columns: 1fr; } th, td { min-width: 120px; } }
+		@media print { body { background: white; } main { max-width: none; padding: 0; } nav { display: none; } section { border-radius: 0; } a { color: inherit; } }
+	</style>
+</head>
+<body>
+	<main>
+		<header>
+			<p class="note">NexusPM · 开发文档</p>
+			<h1>模块职责与调用关系</h1>
+			<p class="lead">NexusPM 是面向 Minecraft 内容的命令行包管理器。项目采用 Rust workspace，将命令编排、配置模型、网络访问、ZIP 容器、基础文件读写和错误处理拆分为独立 crate。</p>
+		</header>
+		<nav aria-label="文档目录">
+			<a href="#overview">整体结构</a>
+			<a href="#cli">命令与业务层</a>
+			<a href="#config">配置层</a>
+			<a href="#network">网络层</a>
+			<a href="#pack">归档层</a>
+			<a href="#base">基础模块</a>
+			<a href="#workflow">安装流程</a>
+			<a href="#files">项目数据文件</a>
+		</nav>
+
+		<section id="overview">
+			<h2>整体结构</h2>
+			<p><a href="../src/main.rs"><code>src/main.rs</code></a> 是可执行程序入口：启动 Tokio 异步运行时，解析并执行 CLI；发生错误时输出错误信息并以状态码 <code>1</code> 退出。</p>
+			<ol class="flow" aria-label="主要调用方向">
+				<li><strong>1. 程序入口</strong><span>main.rs 启动程序</span></li>
+				<li><strong>2. 命令解析</strong><span>cli 解析参数并分派命令</span></li>
+				<li><strong>3. 业务编排</strong><span>project、sources 等组织操作</span></li>
+				<li><strong>4. 基础能力</strong><span>config、network、pack、fs 提供支持</span></li>
+			</ol>
+			<div class="table-wrap">
+				<table>
+					<thead><tr><th>crate</th><th>主要职责</th><th>职责边界</th></tr></thead>
+					<tbody>
+						<tr><td><a href="../crates/nexuspm-cli/src/lib.rs">nexuspm-cli</a></td><td>命令解析、用户交互、依赖安装与项目变更。</td><td>负责将各个基础模块组合成用户操作。</td></tr>
+						<tr><td><a href="../crates/nexuspm-config/src/lib.rs">nexuspm-config</a></td><td>配置数据结构以及 TOML 解析、序列化。</td><td>定义声明内容；实际下载、部署和完整业务校验由其他模块执行。</td></tr>
+						<tr><td><a href="../crates/nexuspm-network/src/lib.rs">nexuspm-network</a></td><td>Registry 查询、Loader 解析和 HTTP 下载。</td><td>返回内存中的数据，不修改文件系统，不输出 CLI 信息。</td></tr>
+						<tr><td><a href="../crates/nexuspm-pack/src/lib.rs">nexuspm-pack</a></td><td>NexusPM ZIP 的读取、验证、生成与保存。</td><td>解析归档不会自动部署文件，项目安装由 CLI 业务层控制。</td></tr>
+						<tr><td><a href="../crates/nexuspm-fs/src/lib.rs">nexuspm-fs</a></td><td>基础文本文件读写。</td><td>目前只提供少量 I/O 封装，项目变更计划与回滚在 project 中实现。</td></tr>
+						<tr><td><a href="../crates/nexuspm-error/src/lib.rs">nexuspm-error</a></td><td>统一错误类型、结果类型和错误展示。</td><td>供各层返回错误，最终由入口或命令层向用户报告。</td></tr>
+					</tbody>
+				</table>
+			</div>
+		</section>
+
+		<section id="cli">
+			<h2>nexuspm-cli：命令与业务层</h2>
+			<p>这是项目的主要业务层。命令文件负责参数和流程入口，共享的项目操作集中在 <code>project.rs</code>。</p>
+			<div class="table-wrap">
+				<table>
+					<thead><tr><th>子模块</th><th>职责</th></tr></thead>
+					<tbody>
+						<tr><td><a href="../crates/nexuspm-cli/src/cli.rs">cli.rs</a></td><td>使用 Clap 定义顶层 CLI，支持从进程参数或给定参数集合构造命令。</td></tr>
+						<tr><td><a href="../crates/nexuspm-cli/src/cli/command.rs">cli/command.rs</a></td><td>声明所有子命令，并通过 <code>decoding()</code> 分派执行。</td></tr>
+						<tr><td><a href="../crates/nexuspm-cli/src/sources.rs">sources.rs</a></td><td>读写源配置，添加、删除和设置默认源；选择 Registry 地址，读取 <code>NEXUSPM_TOKEN</code> 并构造网络客户端。</td></tr>
+						<tr><td><a href="../crates/nexuspm-cli/src/project.rs">project.rs</a></td><td>读取项目与锁文件、选择发行版、安装依赖、导入本地模组和归档、复制声明文件、维护文件归属；通过 <code>Plan</code> 收集写入和删除操作，检查冲突后提交，提交失败时尝试回滚。</td></tr>
+						<tr><td><a href="../crates/nexuspm-cli/src/inspect.rs">inspect.rs</a></td><td>在 Tokio 阻塞线程中调用 <code>nexusmeta-inspect-rs</code> 识别文件元数据，保留完整报告，并核对报告状态、输入大小和 SHA-256。</td></tr>
+						<tr><td><a href="../crates/nexuspm-cli/src/lock_format.rs">lock_format.rs</a></td><td>编解码锁文件的 TOML 磁盘格式；将其中不透明的 JSON 字段转换为 JSON 文本，以保留 null 和混合类型数据。</td></tr>
+						<tr><td><a href="../crates/nexuspm-cli/src/lock_validation.rs">lock_validation.rs</a></td><td>检查配置依赖与锁定依赖是否一致，核对文件归属、产物哈希和文件声明，拒绝大小写冲突路径。</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<h3>各个命令</h3>
+			<p>实现位置：<code>crates/nexuspm-cli/src/cli/command/</code>。</p>
+			<div class="table-wrap">
+				<table>
+					<thead><tr><th>命令 / 文件</th><th>功能</th></tr></thead>
+					<tbody>
+						<tr><td><code>init / init.rs</code></td><td>通过参数或交互收集项目信息，向 Registry 校验并解析 Loader 版本，创建 NexusPM.toml；拒绝覆盖已有配置。</td></tr>
+						<tr><td><code>search / search.rs</code></td><td>按关键字搜索内容包，支持内容类型、Minecraft 版本、Loader 和结果数量过滤，输出 JSON。</td></tr>
+						<tr><td><code>info / info.rs</code></td><td>查询包信息；指定版本时遍历发行版分页，查找精确匹配的版本。</td></tr>
+						<tr><td><code>add / add.rs</code></td><td>复用 install，为当前项目添加并安装一个依赖；可选依赖和类型覆盖尚未支持。</td></tr>
+						<tr><td><code>install / install.rs</code></td><td>安装项目依赖或新增包；支持 Registry 包、本地模组、本地 NexusPM ZIP 和远程 ZIP。提供 frozen、force 与 dry-run 等选项。</td></tr>
+						<tr><td><code>remove / remove.rs</code></td><td>按依赖 ID 移除依赖，或使用 all 按内容类型批量移除，并处理其管理的文件。</td></tr>
+						<tr><td><code>update / update.rs</code></td><td>重新解析指定或全部依赖；latest 选项将目标版本要求改为 latest，然后重新安装并更新锁文件。</td></tr>
+						<tr><td><code>ci / ci.rs</code></td><td>复用 frozen + force 安装，按锁文件恢复受管理文件，不改写项目配置和锁文件。</td></tr>
+						<tr><td><code>verify / verify.rs</code></td><td>校验配置与锁文件的一致性，检查受管理文件是否缺失或 SHA-256 改变。始终检查 SHA-256，repair 自动修复尚未实现。</td></tr>
+						<tr><td><code>source / source.rs</code></td><td>提供 list、add、remove、set-default 子命令，管理内容仓库。</td></tr>
+						<tr><td><code>build / build.rs</code></td><td>收集配置已声明的本地源文件，生成 ZIP，保留原始配置及可选锁文件文本；目前只支持 ZIP，不支持覆盖项目版本。</td></tr>
+						<tr><td><code>pack / pack.rs</code></td><td>检查已有受管理文件，扫描 mods 与 config 中未声明的文件，交互选择附加内容；导出时固定依赖版本并省略原项目锁文件，不修改原项目配置。dry-run 只列出候选文件。</td></tr>
+						<tr><td><code>publish / publish.rs</code></td><td>发布命令占位；当前直接返回未实现错误，不读取产物、不发起网络请求。</td></tr>
+					</tbody>
+				</table>
+			</div>
+		</section>
+
+		<section id="config">
+			<h2>nexuspm-config：配置层</h2>
+			<p><code>lib.rs → decoding.rs → decoding/config.rs</code> 组织并导出配置类型。<code>Config::new()</code> 将 TOML 文本解析为配置；依赖和文件在磁盘中使用数组表，在内存中按 ID 存入 <code>BTreeMap</code>，重复 ID 会报错。</p>
+			<div class="table-wrap">
+				<table>
+					<thead><tr><th>模块</th><th>配置内容</th></tr></thead>
+					<tbody>
+						<tr><td><code>config.rs / Config</code></td><td>顶层 schemaVersion、package、minecraft、dependencies 和 files，以及自定义序列化、反序列化逻辑。</td></tr>
+						<tr><td><code>package.rs / Package</code></td><td>项目包的 ID、名称和版本。</td></tr>
+						<tr><td><code>minecraft.rs / Minecraft</code></td><td>Minecraft 版本与 Loader 声明。</td></tr>
+						<tr><td><code>minecraft/loader.rs / Loader</code></td><td>Loader 类型与版本；版本是否可用由网络层和命令流程检查。</td></tr>
+						<tr><td><code>dependencies.rs / Dependencies</code></td><td>依赖 ID、内容类型、来源、版本要求和适用环境。</td></tr>
+						<tr><td><code>file.rs / File、FileSource</code></td><td>文件 ID、目标路径、类型、环境和操作；源文件可来自本地路径，也可引用依赖归档中的路径。</td></tr>
+					</tbody>
+				</table>
+			</div>
+		</section>
+
+		<section id="network">
+			<h2>nexuspm-network：网络层</h2>
+			<p><code>Network</code> 封装 HTTP 客户端、Registry endpoint、认证令牌和下载容量限制。GraphQL 请求统一使用 POST，检查 HTTP 状态、GraphQL 错误和响应数据；产物下载核对预期大小与 SHA-256。</p>
+			<div class="table-wrap">
+				<table>
+					<thead><tr><th>模块</th><th>职责</th></tr></thead>
+					<tbody>
+						<tr><td><code>lib.rs</code></td><td>定义 Network、默认源常量、公共查询与下载接口，统一处理 HTTP 响应和产物校验。</td></tr>
+						<tr><td><code>model.rs</code></td><td>定义 Package、Release、Artifact、DownloadTicket、搜索与过滤参数，以及分页数据结构。</td></tr>
+						<tr><td><code>loader.rs</code></td><td>提供 Loader 解析输入、解析结果和 resolve_loader 方法，核对返回的 Minecraft、Loader 与版本信息。</td></tr>
+						<tr><td><code>api/mod.rs</code></td><td>注册各 API 模块，并通过 Cynic 加载 GraphQL schema。</td></tr>
+						<tr><td><code>api/shared.rs</code></td><td>提供多个 GraphQL 操作复用的类型和片段。</td></tr>
+						<tr><td><code>api/search.rs</code></td><td>构建内容包搜索操作。</td></tr>
+						<tr><td><code>api/package.rs</code></td><td>构建单个内容包查询。</td></tr>
+						<tr><td><code>api/releases.rs</code></td><td>构建发行版列表与筛选查询。</td></tr>
+						<tr><td><code>api/release.rs</code></td><td>构建单个发行版查询。</td></tr>
+						<tr><td><code>api/latest_release.rs</code></td><td>构建最新匹配发行版查询。</td></tr>
+						<tr><td><code>api/resolve_artifact.rs</code></td><td>构建下载凭据查询，获取下载 URL、请求头等信息。</td></tr>
+						<tr><td><code>api/resolve_loader.rs</code></td><td>构建 Loader 版本解析操作。</td></tr>
+						<tr><td><code>graphql/schema.graphql</code></td><td>保存 GraphQL 类型定义，供 Cynic 在编译时检查内置操作。</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<h3>请求地址的来源</h3>
+			<p><code>DEFAULT_REGISTRY_URL</code> 使用 <code>env!("NEXUSPM_REGISTRY")</code> 读取编译时环境变量。编译时必须存在该变量，否则编译报错。</p>
+			<p>运行时由 CLI 的 <code>sources::selected()</code> 选择地址：显式指定源时优先使用该源；未指定源时先检查运行时的 <code>NEXUSPM_REGISTRY</code>，再读取源配置的默认源，最后使用内置默认源。配置中的同名 default 源也可以覆盖内置地址。显式指定 <code>NEXUSPM_REGISTRY</code> 源时同样会检查该运行时环境变量。</p>
+		</section>
+
+		<section id="pack">
+			<h2>nexuspm-pack：ZIP 归档层</h2>
+			<p><code>Pack</code> 表示已经校验的内容包，持有配置、原始配置文本、可选锁文件以及内存中的文件数据。它支持从路径、字节、可定位读取器或项目目录创建，也能导出字节和保存 ZIP。</p>
+			<ul>
+				<li><code>Limits</code> 限制归档大小、条目数量、单文件大小和解压总大小。</li>
+				<li>读取时检查 ZIP 结构、CRC、路径穿越、大小写冲突、文件与目录冲突，拒绝链接和特殊条目；目前不支持 ZIP64 与分卷归档。</li>
+				<li>校验包内文件与配置声明的对应关系，拒绝未声明的载荷文件或缺失的本地源文件。</li>
+				<li><code>from_project()</code> 只收集已声明的本地源文件，依赖引用仍保留在配置中。</li>
+				<li>输出时使用排序后的文件名和固定时间戳，保存时拒绝覆盖已有输出文件。</li>
+			</ul>
+			<p class="note">CLI 的 pack 命令负责扫描和交互选择；此 crate 的 Pack 类型负责归档数据结构与校验，两者处于不同层次。</p>
+		</section>
+
+		<section id="base">
+			<h2>基础文件与错误模块</h2>
+			<h3>nexuspm-fs</h3>
+			<p><code>read()</code> 将文件读取为字符串，读取错误附带操作和路径；<code>write()</code> 创建或覆盖文件、写入文本并调用 sync_data。路径安全检查、变更计划、原子替换和回滚由 CLI 的 project 模块负责。</p>
+			<h3>nexuspm-error</h3>
+			<p>定义统一的 <code>Result&lt;T&gt;</code> 与 <code>Error</code>，覆盖网络、归档、业务操作、配置、文件 I/O 和 CLI 参数错误；通过 Display 提供用户可读信息，通过标准 Error trait 保留可追踪的底层错误，并提供部分错误类型的 From 转换。</p>
+		</section>
+
+		<section id="workflow">
+			<h2>一次安装如何经过各模块</h2>
+			<ol>
+				<li><code>main → Cli → Install</code>：解析参数，确定目标目录和安装选项。</li>
+				<li><code>Plan::new()</code>：读取配置和锁文件，取得项目操作锁，准备变更计划。</li>
+				<li><code>sources → Network</code>：选择可信源，查询包和发行版，获取下载凭据并下载产物。</li>
+				<li>根据内容类型处理数据：归档交给 <code>nexuspm-pack</code>；本地模组通过 <code>inspect</code> 识别；文件部署与归属记录交给 <code>project</code>。</li>
+				<li><code>Plan</code> 收集待写入、待删除文件并检查冲突；frozen 模式额外确保配置和锁定数据不变。</li>
+				<li><code>commit()</code> 提交计划。普通安装校验并生成配置和锁文件；提交前检查规划期间文件是否被修改，写入失败时尝试恢复原内容。dry-run 只输出计划。</li>
+			</ol>
+			<p class="note">回滚是进程内的错误恢复机制；此处并不代表多个文件的写入具有文件系统级的整体原子性。</p>
+		</section>
+
+		<section id="files">
+			<h2>项目数据文件</h2>
+			<div class="table-wrap">
+				<table>
+					<thead><tr><th>文件</th><th>作用</th><th>主要负责模块</th></tr></thead>
+					<tbody>
+						<tr><td><code>NexusPM.toml</code></td><td>声明项目、Minecraft 环境、依赖和文件部署规则。</td><td>config 定义结构；CLI 读取和修改。</td></tr>
+						<tr><td><code>NexusPM.lock</code></td><td>记录配置摘要、锁定发行版、源地址、受管理文件及其哈希与归属。</td><td>project、lock_format、lock_validation。</td></tr>
+						<tr><td><code>.nexuspm/sources.toml</code></td><td>记录当前工作目录使用的命名源与默认源。</td><td>sources。</td></tr>
+						<tr><td><code>*.zip</code></td><td>携带根配置、可选锁文件和已声明的本地载荷；远程依赖可保留为声明。</td><td>nexuspm-pack，以及 CLI 的 build、pack、install。</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<p>相关文档：<a href="cli.md">CLI 说明</a> · <a href="network-api.md">网络 API</a> · <a href="pack.md">归档格式</a> · <a href="loader-api.md">Loader API</a> · <a href="api.html">API 文档</a>。</p>
+		</section>
+		<footer>本文描述当前源码中的实现职责；publish、verify 自动修复等预留功能不代表已经实现。</footer>
+	</main>
+</body>
+</html>

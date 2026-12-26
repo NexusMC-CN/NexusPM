@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NexusPM · 命令请求说明</title>
+<style>
+:root{--ink:#173040;--muted:#607585;--line:#dbe5ea;--green:#18704e}*{box-sizing:border-box}body{margin:0;background:#f5f8fa;color:var(--ink);font:15px/1.7 system-ui,"Segoe UI",sans-serif}header{background:#17313b;color:white;padding:24px 5%;border-bottom:4px solid #65c997}header strong{font-size:25px}header span{margin-left:18px;color:#abd9c3;font-size:12px;letter-spacing:2px}.layout{max-width:1300px;margin:30px auto;padding:0 24px;display:grid;grid-template-columns:210px minmax(0,1fr);gap:30px}aside{position:sticky;top:20px;align-self:start}a{color:#226a9b}aside a{display:block;text-decoration:none;padding:6px 10px;color:var(--muted);border-left:2px solid var(--line)}aside a:hover{border-color:var(--green);color:var(--green)}h1{font-size:32px;margin:0}h2{margin:32px 0 12px;font-size:24px}h3{font-size:17px;margin:20px 0 8px}.muted{color:var(--muted)}.notice{padding:14px 18px;background:#fff6df;border-left:4px solid #cca24d;margin:18px 0}.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px;margin:14px 0}details{border:1px solid #aed3be;border-radius:6px;margin:12px 0;background:#f8fdf9}summary{cursor:pointer;padding:13px 16px;font-weight:700}summary span{background:var(--green);color:white;padding:3px 8px;font-size:12px;border-radius:4px;margin-right:12px}.body{padding:0 18px 18px;background:white;border-top:1px solid var(--line)}table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}td,th{padding:9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--muted)}code{font:13px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}pre{background:#17303d;color:#e1edf2;padding:15px;border-radius:6px;overflow:auto;font:13px/1.65 ui-monospace,Consolas,monospace;tab-size:2}.tag{display:inline-block;background:#e4f1e9;color:var(--green);padding:2px 8px;border-radius:4px;font-size:12px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}input,button{padding:9px 12px;font:inherit;border:1px solid #b7cad4;border-radius:5px;background:white}input{flex:1;min-width:200px}button{cursor:pointer}footer{color:var(--muted);padding:30px 0}section{scroll-margin-top:18px}@media(max-width:850px){.layout{display:block;padding:0 15px}aside{position:static;display:flex;flex-wrap:wrap;margin-bottom:20px}aside a{border:0}table{display:block;overflow:auto}h1{font-size:27px}}@media print{aside,.toolbar{display:none}.layout{display:block}pre{white-space:pre-wrap;background:#eee;color:black}}
+</style>
+</head>
+<body>
+<header><strong>NexusPM</strong><span>COMMAND → REQUEST REFERENCE</span></header>
+<div class="layout"><aside id="nav" aria-label="命令导航"></aside><main>
+<h1>命令对应的网络请求</h1><p class="muted">按 CLI 命令说明涉及的接口、请求方法、请求头、请求体、响应体，以及每个 JSON key 的类型与允许值。</p>
+<div class="notice">本文描述当前 GraphQL 协议，不是另行设计的 REST API。请求体中的 query 是 GraphQL 文本，variables 是参数对象。只收录当前CLI实际调用的6个GraphQL查询和文件GET；不收录未调用的网络方法、发布原型或纯本地命令。</div>
+<div class="toolbar"><input id="filter" type="search" placeholder="筛选命令，例如 i、update、init" aria-label="筛选命令"><button id="expand" type="button">展开全部接口</button><button id="collapse" type="button">收起全部接口</button></div>
+<div id="commands"></div>
+<section id="fields"><h2>JSON 字段完整说明</h2><p>下表是上方各接口共用的字段定义。<code>[]</code> 表示数组中的每个元素；<code>?</code> 表示请求可省略或传 null；响应中的 null 仅在明确标注时允许。示例值不是枚举限制。</p><div id="schemas"></div></section>
+<section id="errors"><h2>错误响应</h2><pre>{
+  "data": null,
+  "errors": [{ "message": "no compatible release" }]
+}</pre><table><thead><tr><th>key</th><th>类型 / 可用值</th><th>描述</th></tr></thead><tbody><tr><td>data</td><td>object | null</td><td>本次操作的数据，失败时可能为 null，也可能有部分数据。</td></tr><tr><td>errors</td><td>array&lt;object&gt;；可省略或为空</td><td>非空时客户端拒绝整个结果，即使有部分 data。</td></tr><tr><td>errors[].message</td><td>string</td><td>服务端错误描述；客户端不直接回显原始文本，避免泄露凭据。</td></tr></tbody></table><p>HTTP 非成功状态、无效 JSON、缺少必需字段、null data 均拒绝。此处仅列出当前客户端依赖的错误字段。</p></section>
+<footer>范围：search、package、releases、latestRelease、resolveLoader、resolveArtifact及HTTP GET；仅对应当前CLI查询与安装链路。<br>配套资料：<a href="network-api.md">网络协议</a> · <a href="loader-api.md">Loader 协议</a> · <a href="cli.md">CLI 文档</a></footer>
+</main></div>
+<script>
+'use strict';
+const artifactFields = 'digest size filename mediaType metadata';
+const packageFields = 'id name source sourceProjectId contentType';
+const releaseFields = 'id packageId version dependencies artifacts { ' + artifactFields + ' }';
+const digest = '485b27a8aace080f25db60d288047cb5a21664112a014b213fe0bb0ff9db4984';
+const artifact = {digest:digest,size:489,filename:'demo.zip',mediaType:'application/zip',metadata:null};
+const pkg = {id:'dev:demo',name:'NexusPM Demo Pack',source:'dev-registry',sourceProjectId:'dev:demo',contentType:'modpack'};
+const release = {id:'dev:demo@1.0.0',packageId:'dev:demo',version:'1.0.0',dependencies:[],artifacts:[artifact]};
+const compat = {minecraftVersion:'1.21.1',loader:'fabric',loaderVersion:'0.16.10'};
+const operations = {
+search:{title:'search · 搜索包',query:'query($input: SearchInput!) { search(input: $input) { nodes { '+packageFields+' } pageInfo { endCursor hasNextPage } } }',variables:{input:{query:'demo',contentType:'modpack',...compat,first:20,after:null}},response:{nodes:[pkg],pageInfo:{endCursor:'dev:demo',hasNextPage:false}},input:'SearchInput',output:'PackagePage → Package、PageInfo'},
+package:{title:'package · 获取包信息',query:'query($id: ID!) { package(id: $id) { '+packageFields+' } }',variables:{id:'dev:demo'},response:pkg,input:'variables.id：string，稳定包ID',output:'Package | null'},
+releases:{title:'releases · 查询兼容版本列表',query:'query($packageId: ID!, $filter: ReleaseFilter!) { releases(packageId: $packageId, filter: $filter) { nodes { '+releaseFields+' } pageInfo { endCursor hasNextPage } } }',variables:{packageId:'dev:demo',filter:{...compat,first:100,after:null}},response:{nodes:[release],pageInfo:{endCursor:release.id,hasNextPage:false}},input:'variables.packageId：string，包ID；variables.filter：ReleaseFilter',output:'ReleasePage → Release、Artifact、PageInfo'},
+latestRelease:{title:'latestRelease · 选择最新兼容版本',query:'query($packageId: ID!, $filter: ReleaseFilter!) { latestRelease(packageId: $packageId, filter: $filter) { '+releaseFields+' } }',variables:{packageId:'dev:demo',filter:compat},response:release,input:'variables.packageId：string，包ID；variables.filter：ReleaseFilter（忽略分页字段）',output:'Release | null'},
+resolveLoader:{title:'resolveLoader · 验证加载器支持的游戏版本',query:'query($input: ResolveLoaderInput!) { resolveLoader(input: $input) { minecraftVersion loader version stable } }',variables:{input:{minecraftVersion:'1.20.1',loader:'fabric',version:'@latest'}},response:{minecraftVersion:'1.20.1',loader:'fabric',version:'0.16.10',stable:true},input:'ResolveLoaderInput',output:'ResolvedLoader | null'},
+resolveArtifact:{title:'resolveArtifact · 获取锁定文件的下载凭据',query:'query($digest: String!) { resolveArtifact(digest: $digest) { url headers expiresAt artifact { '+artifactFields+' } } }',variables:{digest:digest},response:{url:'<服务端返回的下载地址>',headers:{},expiresAt:null,artifact:artifact},input:'variables.digest：string，64位小写十六进制SHA-256，不带sha256:前缀',output:'DownloadTicket → Artifact'},
+download:{title:'HTTP GET · 下载实际文件',method:'GET',note:'目标为DownloadTicket.url或用户输入的导出ZIP地址，不是GraphQL操作。',input:'无JSON请求体',output:'原始二进制字节',binary:true}
+};
+const commands = [
+{id:'init',name:'nexuspm init',text:'初始化时解析或验证Minecraft/Loader组合。latest/@latest必须返回具体稳定版本；仅写声明，不下载Loader本体。',ops:['resolveLoader']},
+{id:'search',name:'nexuspm search <关键词>',text:'发送关键字、内容类型及可选兼容条件；未传入的可选条件可能为null。',ops:['search']},
+{id:'info',name:'nexuspm info <包ID> [--version <版本>]',text:'始终先调用package；仅指定--version时分页调用releases，按精确版本匹配。此命令的版本列表不自动采用项目兼容筛选。',ops:['package','releases']},
+{id:'install',name:'nexuspm i / install <输入>',text:'文件存在：本地归档或Mod，不为该文件调用上游；HTTP(S)输入：GET导出ZIP；其他输入：search识别包。无可用锁且要求latest时调用latestRelease，指定精确版本/范围时调用releases。随后resolveLoader验证目录，releases复核所选或锁定版本对游戏与Loader版本的兼容性，再resolveArtifact和GET。省略输入时安装已有依赖，通常跳过search。命令也会处理项目中其他已有依赖。',ops:['search','latestRelease','releases','resolveLoader','resolveArtifact','download']},
+{id:'add',name:'nexuspm add <输入>',text:'当前委托install，网络请求与i相同；添加并安装依赖。',ops:['search','latestRelease','releases','resolveLoader','resolveArtifact','download']},
+{id:'update',name:'nexuspm update [包ID] [--latest]',text:'仅处理已声明依赖；重新解析版本，latest声明走latestRelease，精确版本/范围走releases。更新后仍校验Loader与Release兼容性，再下载。直接URL归档走GET，本地路径依赖读取文件。指定一个包也可能加载其他现有依赖。',ops:['latestRelease','releases','resolveLoader','resolveArtifact','download']},
+{id:'ci',name:'nexuspm ci',text:'严格复用匹配配置的锁定版本，不调用latestRelease、不重新选版本。Registry依赖仍调用resolveLoader及releases校验兼容性，按锁定摘要申请并下载；URL归档仍GET；本地依赖从原路径读取。等价install --frozen --force。',ops:['resolveLoader','releases','resolveArtifact','download']},
+];
+const schemas = [
+['通用请求 / 响应 envelope',[
+['query','string','必填；合法GraphQL操作文本，包含操作名、变量定义与返回字段选择。'],['variables','object','必填参数容器；内部key由操作决定，不能把响应字段放在此处。'],['data','object | null','响应数据容器；成功时包含所请求操作同名key。'],['data.search','object','PackagePage；成功必须存在。'],['data.package','object | null','Package；null表示包不存在。'],['data.releases','object','ReleasePage；无候选为nodes=[]。'],['data.latestRelease','object | null','Release；null表示没有兼容版本。'],['data.resolveLoader','object | null','ResolvedLoader；null表示组合或版本不可用。'],['data.resolveArtifact','object','DownloadTicket；找不到摘要通过errors报告。'],['errors','array<object>','可省略、为空或null；非空则失败，详见错误响应。']]],
+['SearchInput（variables.input）',[
+['query','string','必填；搜索词，可为名称或稳定包ID。'],['contentType','string | null','可选；当前安装分流支持mod、modpack、plugin、resourcepack、resource_pack、shader、shaderpacks；服务端类型是开放字符串，不是GraphQL枚举。'],['minecraftVersion','string | null','可选；具体Minecraft版本，例如1.20.1，不能用latest替代游戏版本。'],['loader','string | null','可选；fabric、forge、neoforge、quilt、vanilla；上游必须有对应适配。'],['loaderVersion','string | null','可选；具体Loader版本，例如0.16.10，筛选发布物是否支持此版本。'],['first','number | null','可选；整数，临时服务1–100、默认20。'],['after','string | null','可选；上一次pageInfo.endCursor返回的不透明游标。']]],
+['ReleaseFilter（variables.filter）',[
+['minecraftVersion','string | null','具体Minecraft版本；安装从项目配置读取。'],['loader','string | null','Loader类型；安装从minecraft.loader.type读取。'],['loaderVersion','string | null','具体Loader版本；安装从minecraft.loader.version读取；服务端不可忽略。'],['environment','string | null','通常client或server；当前install没有环境选择参数，传null。'],['first','number | null','整数，临时服务1–100；latestRelease忽略。'],['after','string | null','不透明游标；latestRelease忽略。']]],
+['ResolveLoaderInput（variables.input）',[
+['minecraftVersion','string','必填；具体Minecraft版本，例如1.20.1。'],['loader','string','必填；fabric | forge | neoforge | quilt | vanilla。'],['version','string','必填；具体Loader版本或latest、@latest。精确请求必须原样匹配，latest解析为具体稳定版本。']]],
+['ResolvedLoader',[
+['minecraftVersion','string','必须与请求完全一致。'],['loader','string','必须与请求类型一致。'],['version','string','具体可用版本；不能返回latest、@latest或通配符。vanilla时等于Minecraft版本。'],['stable','boolean','true或false；latest请求要求true，精确请求允许有效的预发布版本为false。']]],
+['Package',[
+['id','string','稳定包ID，例如dev:demo-mod；不是随意显示名称。'],['name','string','展示名称。'],['source','string','来源平台标识，例如modrinth、dev-registry；不是本地Registry别名。'],['sourceProjectId','string','来源平台的项目ID。'],['contentType','string','包类型。mod→mods，plugin→plugins，resourcepack/resource_pack→resourcepacks，shader/shaderpacks→shaderpacks，modpack→解析归档配置；其他值当前安装拒绝。']]],
+['PackagePage / ReleasePage / PageInfo',[
+['nodes','array<object>','PackagePage中每项为Package；ReleasePage中每项为Release，允许空数组。'],['pageInfo','object','分页状态。'],['pageInfo.endCursor','string | null','继续分页使用的游标，无可用游标时null；客户端继续分页时要求有效且不重复。'],['pageInfo.hasNextPage','boolean','true表示继续请求，false表示结束。']]],
+['Release',[
+['id','string','稳定Release ID，例如dev:demo@1.0.0。'],['packageId','string','所属包ID，必须与请求一致。'],['version','string','版本标识；不要求都符合SemVer，不允许客户端靠字典序猜最新。'],['dependencies','JSON：object | array | null','预留传递依赖数据；当前CLI仅接受空object、空array或null，非空拒绝安装，不能视为已支持依赖求解。'],['artifacts','array<object>','每项为Artifact；安装要求非空。']]],
+['Artifact',[
+['digest','string','SHA-256：64位小写十六进制，不带sha256:前缀。'],['size','number','非负整数；原始字节大小；服务端使用精确UInt64处理，不先转浮点。'],['filename','string','文件名，例如example.jar；不得信任其为落盘路径，客户端单独校验。'],['mediaType','string','MIME，例如application/zip、application/java-archive、application/octet-stream；类型判断不只靠此值。'],['metadata','object | null','完整inspector Report；未解析为null。完整字段见下表，不得裁剪数组。']]],
+['DownloadTicket',[
+['url','string','HTTP(S)最终下载地址，可能含短期签名；不能记入锁或日志。'],['headers','object<string,string>','动态HTTP头名→字符串头值；无需授权时{}。禁止Host、Content-Length、Transfer-Encoding、Connection、Range、Accept-Encoding。'],['expiresAt','string | null','建议带时区RFC3339；当前客户端不自动解析和续期。'],['artifact','object','Artifact；摘要和大小必须与预期锁定值一致。']]],
+['Artifact.metadata：完整 Report（保留 snake_case）',[
+['schema_version','number','报告结构版本，当前为整数1。'],['document_type','string','解析器提供的文档类型标识，保留原值，不在客户端猜测。'],['input_sha256','string','实际解析字节的SHA-256，必须匹配Artifact或本地输入。'],['input_size','number','输入字节数，必须匹配实际输入。'],['status','string','complete | partial | invalid | unrecognized；安装仅接受complete/partial。'],['components','array<object>','所有Component，不只保留第一项。'],['components[].game_id','string','游戏标识，例如minecraft。'],['components[].kind','string','资源类型，例如mod；原始字符串由解析器定义。'],['components[].loader','string','加载器标识，例如fabric。'],['components[].id','string，可省略','解析出的组件ID。'],['components[].version','string，可省略','原始组件版本。'],['components[].display_name','string，可省略','组件展示名。'],['components[].environment','string，可省略','解析器环境标识，原值保留；可能是client/server/*等。'],['components[].scope','string','组件作用域，解析器提供的原始值。'],['components[].descriptor_path','string','归档内描述文件相对路径。'],['components[].descriptor_sha256','string','描述文件SHA-256。'],['components[].constraints','object<string,JSON>','解析器约束映射，动态key及JSON值，尚无统一客户端枚举。'],['components[].dependencies','JSON','解析出的依赖原值，保留全部结构，不假装是已实现的求解协议。'],['components[].structure','array<string>，可省略','解析器结构描述。'],['descriptors','array<object>','描述文件列表。'],['descriptors[].path','string','描述文件的归档内路径。'],['descriptors[].sha256','string','描述文件SHA-256。'],['descriptors[].format','string','描述文件格式标识，由解析器提供。'],['descriptors[].raw','JSON，可省略','原始描述数据，若解析器未提供，不得伪造补全。'],['diagnostics','array<object>','诊断列表。'],['diagnostics[].code','string','解析器诊断码，开放字符串。'],['diagnostics[].severity','string','诊断级别，原值保留。'],['diagnostics[].descriptor_path','string，可省略','相关描述文件路径。'],['diagnostics[].message','string','诊断内容；注意敏感信息和不可信文本。']]]
+];
+const make = (tag, text, cls) => { const node = document.createElement(tag); if (text !== undefined) { node.textContent = text; } if (cls) { node.className = cls; } return node; };
+const block = (parent, title, value) => { parent.append(make('h3',title),make('pre',typeof value === 'string' ? value : JSON.stringify(value,null,2))); };
+const table = (rows) => { const node = make('table'); const head = make('thead'); const tr = make('tr'); for (const text of ['key','类型 / 允许值','含义与限制']) { tr.append(make('th',text)); } head.append(tr); node.append(head); const body = make('tbody'); for (const row of rows) { const item = make('tr'); for (const text of row) { item.append(make('td',text)); } body.append(item); } node.append(body); return node; };
+const host = document.getElementById('commands');
+for (const command of commands) {
+	const section = make('section'); section.id = command.id; section.dataset.command = (command.name+' '+command.text).toLowerCase();
+	section.append(make('h2',command.name),make('p',command.text));
+	if (!command.ops.length) { section.append(make('p','涉及接口：无网络请求','tag')); }
+	else { section.append(make('p','涉及接口：'+command.ops.map((name) => name === 'download' ? 'HTTP GET' : name).join(' → '),'muted')); }
+	for (const name of command.ops) {
+		const op = operations[name]; const details = make('details'); const summary = make('summary'); summary.append(make('span',op.method || 'POST'),document.createTextNode(op.title)); details.append(summary);
+		const body = make('div',undefined,'body');
+		body.append(make('h3','请求方法'),make('p',op.method || 'POST（GraphQL）'));
+		block(body,'请求头',op.binary ? '仅添加DownloadTicket.headers中的授权头；直接导出ZIP地址无Registry Bearer头。\n不自动转发Registry Token，不自动跟随重定向。' : 'Content-Type: application/json\nAuthorization: Bearer <token>  （仅配置Token时发送）');
+		if (op.binary) { block(body,'请求体','无'); block(body,'响应体','HTTP 200：完整原始二进制字节（非JSON）'); body.append(make('p','涉及JSON key：此请求本身无JSON；下载地址、headers和预期摘要来自DownloadTicket/Artifact。下载后验证字节数和SHA-256。')); }
+		else { block(body,'请求体',{query:op.query,variables:op.variables}); body.append(make('p','请求字段：'+op.input+'；query和variables见通用envelope表。')); block(body,'响应体（示例）',{data:{[name]:op.response}}); body.append(make('p','响应字段：'+op.output+'；每个key详见下方完整字段说明。')); }
+		const link = make('a','查看JSON所有字段定义'); link.href = '#fields'; body.append(link);
+		details.append(body); section.append(details);
+	}
+	host.append(section); const link = make('a',command.name); link.href = '#'+command.id; document.getElementById('nav').append(link);
+}
+const fieldLink = make('a','JSON字段完整说明'); fieldLink.href = '#fields'; document.getElementById('nav').append(fieldLink);
+for (const schema of schemas) { const card = make('div',undefined,'card'); card.append(make('h3',schema[0]),table(schema[1])); document.getElementById('schemas').append(card); }
+document.getElementById('filter').addEventListener('input',(event) => { const query = event.target.value.toLowerCase().trim(); for (const section of host.children) { section.hidden = !section.dataset.command.includes(query); } });
+document.getElementById('expand').addEventListener('click',() => { for (const node of host.querySelectorAll('details')) { node.open = true; } });
+document.getElementById('collapse').addEventListener('click',() => { for (const node of host.querySelectorAll('details')) { node.open = false; } });
+</script>
+</body>
+</html>

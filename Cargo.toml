@@ -1,0 +1,42 @@
+[package]
+name = "nexuspm"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+nexuspm-cli.workspace = true
+nexuspm-error.workspace = true
+tokio.workspace = true
+
+[workspace.dependencies]
+nexuspm-cli = { path = "./crates/nexuspm-cli" }
+nexuspm-config = { path = "./crates/nexuspm-config" }
+nexuspm-error = { path = "./crates/nexuspm-error" }
+nexuspm-fs = { path = "./crates/nexuspm-fs" }
+nexuspm-network = { path = "./crates/nexuspm-network" }
+nexuspm-pack = { path = "./crates/nexuspm-pack" }
+
+zip = { version = "0.6.6", default-features = false, features = ["deflate"] }
+clap = { version = "4", features = ["derive"] }
+basic-toml = "0.1.10"
+cynic = "3"
+dialoguer = "0.11"
+semver = "1"
+toml = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde_json = "1"
+sha2 = "0.10"
+serde = { version = "1.0.228", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+nexusmeta-inspect-rs = { git = "https://github.com/NexusMC-CN/nexusmeta.git" }
+
+[workspace]
+resolver = "2"
+members = [
+	"crates/nexuspm-cli",
+	"crates/nexuspm-config",
+	"crates/nexuspm-error",
+	"crates/nexuspm-fs",
+	"crates/nexuspm-network",
+	"crates/nexuspm-pack"
+]
